@@ -1,0 +1,31 @@
+{
+  "checkedAt": "2026-12-05",
+  "environment": "local web4180/api3001, test shop",
+  "tripId": "44eb66fc-89f7-4eff-9bed-13d64997677b",
+  "paymentId": "32a61fd2-000f-5001-8000-18c8a0d492d8",
+  "amount": {
+    "value": "1400.00",
+    "currency": "RUB"
+  },
+  "checks": [
+    "Home request preserved through synthetic user registration",
+    "Real DeepSeek generated Kazan itinerary",
+    "Explicit approval of server version1",
+    "Explicit confirmation of test payment creation",
+    "Server returned official YooMoney HTTPS checkout URL",
+    "Provider UI explicitly marked test payment; test wallet confirmation completed",
+    "Provider success UI observed",
+    "Application received provider-confirmed test success",
+    "Reload restored authenticated session, saved itinerary and paid stage; edit disabled"
+  ],
+  "issues": [
+    "A not-found trip screen briefly appears during session bootstrap after reload",
+    "Password helper says8 characters while API minimum is10",
+    "Pricing disclaimer duplicated by model/parser/server"
+  ],
+  "limitations": [
+    "This case tests a single traveler, not group payments",
+    "Route price is an estimate; no supplier booking",
+    "Test only; no real funds transferred"
+  ]
+}

@@ -115,3 +115,72 @@ test('restart marks interrupted generations for one agency while preserving paym
     await app.close();
   }
 });
+
+
+test('health and Swagger expose the current local API contract', async () => {
+  const { app } = await setup();
+  try {
+    const health = await app.inject('/api/health');
+    assert.equal(health.statusCode, 200);
+    assert.deepEqual(health.json(), { ok: true });
+
+    const schema = await app.inject('/docs/json');
+    assert.equal(schema.statusCode, 200);
+    const spec = schema.json();
+    assert.equal(spec.components.securitySchemes.session.name, 'poputi_session');
+    assert.ok(spec.paths['/api/auth/me']?.get);
+    assert.ok(spec.paths['/api/trips/{id}/copy']?.post);
+    assert.equal((await app.inject('/docs/')).statusCode, 200);
+  } finally {
+    await app.close();
+  }
+});
+
+
+test('catalog and guide context belong to the configured agency', { timeout: 5000 }, async () => {
+  const db = new MemoryDb();
+  const firstServices = [{ id: 'walk', title: 'Прогулка', price: 600, currency: 'RUB' }];
+  const secondServices = [{ id: 'boat', title: 'Лодка', price: 900, currency: 'RUB' }];
+  await db.collection('catalogs').insertOne({
+    _id: 'tenant-a', version: 1, services: firstServices, kind: 'merchant-supplied-test-catalog',
+  });
+  await db.collection('catalogs').insertOne({
+    _id: 'tenant-b', version: 2, services: secondServices, kind: 'merchant-supplied-test-catalog',
+  });
+
+  let observedContext: unknown;
+  const a = await createApp({ db: db as unknown as Db, origin, agencyId: 'tenant-a' });
+  const b = await createApp({
+    db: db as unknown as Db, origin, agencyId: 'tenant-b',
+    generate: async (_request, _history, context) => {
+      observedContext = context;
+      return { reply: 'Уточните даты' };
+    },
+  });
+  try {
+    await Promise.all([a.ready(), b.ready()]);
+    const one = await register(a, 'catalog@example.test');
+    const two = await register(b, 'catalog@example.test');
+    assert.equal((await b.inject({ url: '/api/catalog', headers: { cookie: one.cookie } })).statusCode, 401);
+
+    const listA = await a.inject({ url: '/api/catalog', headers: { cookie: one.cookie } });
+    const listB = await b.inject({ url: '/api/catalog', headers: { cookie: two.cookie } });
+    assert.equal(listA.statusCode, 200);
+    assert.equal(listB.statusCode, 200);
+    assert.deepEqual(listA.json(), { services: firstServices, version: 1, kind: 'merchant-supplied-test-catalog' });
+    assert.deepEqual(listB.json(), { services: secondServices, version: 2, kind: 'merchant-supplied-test-catalog' });
+
+    const creation = await b.inject({
+      method: 'POST', url: '/api/trips', headers: { ...headers, cookie: two.cookie },
+      payload: { request: 'Поездка на выходные' },
+    });
+    assert.equal(creation.statusCode, 200, creation.body);
+    await new Promise(resolve => setImmediate(resolve));
+    const context = observedContext as { catalog?: unknown };
+    assert.ok(context);
+    assert.deepEqual(context.catalog, { services: secondServices, kind: 'merchant-supplied-test-catalog' });
+  } finally {
+    await a.close();
+    await b.close();
+  }
+});
