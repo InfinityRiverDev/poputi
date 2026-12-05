@@ -1,5 +1,5 @@
 {
-  "time": "2026-12-05T12:42:22.728Z",
+  "time": "2026-12-05T13:01:12.450Z",
   "checks": [
     {
       "name": "anonymous session",
@@ -7,8 +7,55 @@
     },
     {
       "name": "register synthetic user",
-      "result": "failed",
-      "detail": "Expected values to be strictly equal:\n\n200 !== 201\n"
+      "result": "passed"
+    },
+    {
+      "name": "cookie authenticated session",
+      "result": "passed"
+    },
+    {
+      "name": "preferences round trip",
+      "result": "passed"
+    },
+    {
+      "name": "profile interests saved",
+      "result": "passed"
+    },
+    {
+      "name": "favorite create/list/delete",
+      "result": "passed"
+    },
+    {
+      "name": "CSRF origin protection",
+      "result": "passed"
+    },
+    {
+      "name": "create persisted trip",
+      "result": "passed"
+    },
+    {
+      "name": "other session cannot read trip",
+      "result": "passed"
+    },
+    {
+      "name": "real model clarification or ready result",
+      "result": "passed"
+    },
+    {
+      "name": "detailed model request produces itinerary",
+      "result": "passed"
+    },
+    {
+      "name": "approve current server version",
+      "result": "passed"
+    },
+    {
+      "name": "archive round trip",
+      "result": "passed"
+    },
+    {
+      "name": "logout invalidates session",
+      "result": "passed"
     }
   ],
   "notes": [
