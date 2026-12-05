@@ -9,11 +9,11 @@ import {hashPassword,verifyPassword} from '../src/security.js';
 class Collection{
  docs:any[]=[];
  async createIndex(){return 'test-index'}
- matches(doc:any,q:any){return Object.entries(q).every(([k,v]:[string,any])=>{const actual=k.split('.').reduce((a:any,p:string)=>a?.[p],doc);if(v&&typeof v==='object'){if('$gt'in v)return actual>v.$gt;if('$in'in v)return v.$in.some((x:any)=>x===actual||(x===null&&actual===undefined));if('$nin'in v)return !v.$nin.includes(actual)}return actual===v})}
+ matches(doc:any,q:any){return Object.entries(q).every(([k,v]:[string,any])=>{if(k==='$or')return v.some((clause:any)=>this.matches(doc,clause));const actual=k.split('.').reduce((a:any,p:string)=>a?.[p],doc);if(v&&typeof v==='object'){if('$exists'in v)return (actual!==undefined)===v.$exists;if('$gt'in v)return actual>v.$gt;if('$in'in v)return v.$in.some((x:any)=>x===actual||(x===null&&actual===undefined));if('$nin'in v)return !v.$nin.includes(actual)}return actual===v})}
  async insertOne(doc:any){if(this.docs.some(x=>x._id===doc._id||(doc.email&&x.email===doc.email&&x.agencyId===doc.agencyId)))throw Object.assign(new Error('duplicate'),{code:11000});this.docs.push(structuredClone(doc));return {insertedId:doc._id}}
  async findOne(q:any){return structuredClone(this.docs.find(d=>this.matches(d,q))??null)}
  find(q:any){let docs=this.docs.filter(d=>this.matches(d,q));const cursor={sort:(_q:any)=>cursor,limit:(n:number)=>{docs=docs.slice(0,n);return cursor},toArray:async()=>structuredClone(docs)};return cursor}
- update(doc:any,change:any){for(const [key,value]of Object.entries(change.$set??{})){const path=key.split('.');let target=doc;for(const part of path.slice(0,-1))target=target[part]??=( {});target[path.at(-1)!]=structuredClone(value)}for(const [k,v]of Object.entries(change.$inc??{}))doc[k]=(doc[k]??0)+(v as number);for(const k of Object.keys(change.$unset??{}))delete doc[k]}
+ update(doc:any,change:any){for(const [key,value]of Object.entries(change.$set??{})){const path=key.split('.');let target=doc;for(const part of path.slice(0,-1))target=target[part]??=( {});target[path.at(-1)!]=structuredClone(value)}for(const [k,v]of Object.entries(change.$inc??{}))doc[k]=(doc[k]??0)+(v as number);for(const k of Object.keys(change.$unset??{})){const path=k.split('.');const parent=path.slice(0,-1).reduce((a:any,p:string)=>a?.[p],doc);if(parent)delete parent[path.at(-1)!]}}
  async updateOne(q:any,c:any,options:any={}){let doc=this.docs.find(d=>this.matches(d,q));if(!doc&&options.upsert){doc={...q,...c.$setOnInsert};this.docs.push(doc)}if(!doc)return {modifiedCount:0};this.update(doc,c);return {modifiedCount:1}}
  async updateMany(q:any,c:any){let count=0;for(const doc of this.docs.filter(d=>this.matches(d,q))){this.update(doc,c);count++}return {modifiedCount:count}}
  async findOneAndUpdate(q:any,c:any){const doc=this.docs.find(d=>this.matches(d,q));if(!doc)return null;this.update(doc,c);return structuredClone(doc)}
@@ -182,5 +182,140 @@ test('catalog and guide context belong to the configured agency', { timeout: 500
   } finally {
     await a.close();
     await b.close();
+  }
+});
+
+
+test('quote is priced from the configured catalogue and invalidates the previous approval', async () => {
+  const { app, db } = await setup();
+  try {
+    const { user, cookie } = await register(app, 'quote@example.test');
+    const tripId = randomUUID();
+    await db.collection('trips').insertOne({
+      _id: tripId, userId: user.id, agencyId: 'test-agency',
+      title: 'Казань', version: 3, approvedVersion: 3, stage: 'agreed',
+      generationStatus: 'ready', quoteStatus: 'estimate', total: 9999,
+    });
+    await db.collection('catalogs').insertOne({
+      _id: 'test-agency', agencyId: 'test-agency',
+      services: [{ id: 'walk', price: 0.29, currency: 'RUB' }],
+    });
+    const selections = [{
+      catalogItemId: 'walk', startsAt: '2027-01-03T10:00:00+03:00',
+      endsAt: '2027-01-03T11:00:00+03:00', participantIds: [user.id],
+    }];
+    const quote = (payload: Record<string, unknown>) => app.inject({
+      method: 'POST', url: '/api/trips/' + tripId + '/quote', headers: { ...headers, cookie }, payload,
+    });
+    assert.equal((await quote({ version: 3, selections, totalKopecks: 1 })).statusCode, 400);
+    assert.equal((await quote({ version: 3, selections: [{ ...selections[0], catalogItemId: 'foreign-item' }] })).statusCode, 400);
+    assert.equal((await quote({ version: 3, selections: [{ ...selections[0], participantIds: [randomUUID()] }] })).statusCode, 400);
+    const success = await quote({ version: 3, selections });
+    assert.equal(success.statusCode, 200, success.body);
+    const priced = success.json();
+    assert.equal(priced.quote.version, 4);
+    assert.equal(priced.trip.approvedVersion, null);
+    assert.equal(priced.trip.total, 0.29);
+    assert.equal(priced.trip.quoteStatus, 'catalog');
+    assert.equal(priced.quote.totalKopecks, 29);
+    assert.deepEqual(priced.quote.shares, [{ participantId: user.id, amountKopecks: 29 }]);
+    assert.equal((await quote({ version: 3, selections })).statusCode, 409);
+  } finally {
+    await app.close();
+  }
+});
+
+test('targeted invitations, real members and the group quote stay within one trip', async () => {
+  const { app, db } = await setup();
+  try {
+    const owner = await register(app, 'owner-group@example.test');
+    const second = await register(app, 'second-group@example.test');
+    const outsider = await register(app, 'outsider-group@example.test');
+    const tripId = randomUUID();
+    await db.collection('trips').insertOne({
+      _id: tripId, userId: owner.user.id, agencyId: 'test-agency',
+      title: 'Карелия', version: 1, stage: 'ready', generationStatus: 'ready',
+      itinerary: [{ day: 1, title: 'Маршрут', description: 'Карелия' }],
+    });
+    await db.collection('catalogs').insertOne({
+      _id: 'test-agency', agencyId: 'test-agency',
+      services: [
+        { id: 'transfer', price: 3000, pricing: 'per_group', currency: 'RUB' },
+        { id: 'trail', price: 600, pricing: 'per_person', currency: 'RUB' },
+        { id: 'raft', price: 900, pricing: 'per_person', currency: 'RUB' },
+      ],
+    });
+    const post = (who: { cookie: string }, suffix: string, payload: Record<string, unknown>) => app.inject({
+      method: 'POST', url: '/api/trips/' + tripId + suffix, headers: { ...headers, cookie: who.cookie }, payload,
+    });
+    const invite = await post(owner, '/invitations', { participantEmail: second.user.email });
+    assert.equal(invite.statusCode, 200, invite.body);
+    const firstToken = invite.json().token;
+    assert.equal((await post(outsider, '/members/join', { token: firstToken })).statusCode, 404);
+    assert.equal((await post(second, '/members/join', { token: firstToken })).statusCode, 200);
+    assert.equal((await post(second, '/members/join', { token: firstToken })).statusCode, 404);
+
+    const nextInvite = await post(owner, '/invitations', { participantEmail: 'third-group@example.test' });
+    const third = await register(app, 'third-group@example.test');
+    assert.equal(nextInvite.statusCode, 200, nextInvite.body);
+    assert.equal((await post(third, '/members/join', { token: nextInvite.json().token })).statusCode, 200);
+    const group = await app.inject({ url: '/api/trips/' + tripId + '/group', headers: { cookie: third.cookie } });
+    assert.equal(group.statusCode, 200, group.body);
+    assert.deepEqual(new Set(group.json().group.participantIds), new Set([owner.user.id, second.user.id, third.user.id]));
+    assert.equal((await app.inject({ url: '/api/trips/' + tripId + '/group', headers: { cookie: outsider.cookie } })).statusCode, 404);
+    await db.collection('trips').updateOne({ _id: tripId }, { $set: {
+      messages: [{ role: 'user', text: 'Диалог владельца' }],
+      payment: { confirmationUrl: 'https://example.test/owner-only' },
+    } });
+    const details = await app.inject({ url: '/api/trips/' + tripId, headers: { cookie: second.cookie } });
+    assert.equal(details.statusCode, 200);
+    const memberTrip = details.json().trip;
+    assert.equal(memberTrip.title, 'Карелия');
+    assert.equal(memberTrip.canEdit, false);
+    assert.deepEqual(memberTrip.itinerary, [{ day: 1, title: 'Маршрут', description: 'Карелия' }]);
+    assert.deepEqual(memberTrip.messages, []);
+    assert.equal(memberTrip.payment, undefined);
+    const list = await app.inject({ url: '/api/trips', headers: { cookie: second.cookie } });
+    assert.equal(list.statusCode, 200);
+    assert.deepEqual(list.json().trips.map((trip: { id: string }) => trip.id), [tripId]);
+    assert.equal((await app.inject({ url: '/api/trips/' + tripId, headers: { cookie: outsider.cookie } })).statusCode, 404);
+    assert.equal((await app.inject({
+      method: 'PATCH', url: '/api/trips/' + tripId, headers: { ...headers, cookie: second.cookie },
+      payload: { title: 'Нельзя менять чужую поездку' },
+    })).statusCode, 404);
+
+    const priced = await post(owner, '/quote', { version: group.json().group.version, selections: [
+      { catalogItemId: 'transfer', startsAt: '2027-01-03T09:00:00+03:00', endsAt: '2027-01-03T10:00:00+03:00',
+        participantIds: [owner.user.id, second.user.id, third.user.id] },
+      { catalogItemId: 'trail', startsAt: '2027-01-03T11:00:00+03:00', endsAt: '2027-01-03T12:00:00+03:00',
+        participantIds: [owner.user.id, second.user.id] },
+      { catalogItemId: 'raft', startsAt: '2027-01-03T11:00:00+03:00', endsAt: '2027-01-03T12:00:00+03:00',
+        participantIds: [third.user.id] },
+    ] });
+    assert.equal(priced.statusCode, 200, priced.body);
+    const { version, totalKopecks, shares } = priced.json().quote;
+    assert.equal(totalKopecks, 510000);
+    assert.deepEqual(Object.fromEntries(shares.map((share: { participantId: string; amountKopecks: number }) =>
+      [share.participantId, share.amountKopecks])), {
+      [owner.user.id]: 160000, [second.user.id]: 160000, [third.user.id]: 190000,
+    });
+    const groupDetails = await app.inject({ url: '/api/trips/' + tripId + '/group', headers: { cookie: second.cookie } });
+    assert.equal(groupDetails.statusCode, 200);
+    assert.equal(groupDetails.json().group.currentUserId, second.user.id);
+    assert.equal(groupDetails.json().group.quote.version, version);
+    assert.deepEqual(groupDetails.json().group.approvals, []);
+    assert.equal((await post(owner, '/approve', { version })).statusCode, 409);
+
+    await db.collection('trips').updateOne({ _id: tripId }, { $set: { groupPaymentLock: { status: 'pending' } } });
+    assert.equal((await app.inject({
+      method: 'PATCH', url: '/api/trips/' + tripId, headers: { ...headers, cookie: owner.cookie },
+      payload: { title: 'Новый маршрут' },
+    })).statusCode, 409);
+    assert.equal((await post(owner, '/quote', { version, selections: [
+      { catalogItemId: 'trail', startsAt: '2027-01-03T11:00:00+03:00', endsAt: '2027-01-03T12:00:00+03:00',
+        participantIds: [owner.user.id] },
+    ] })).statusCode, 409);
+  } finally {
+    await app.close();
   }
 });

@@ -1,0 +1,157 @@
+{
+  "mode": "mock",
+  "currency": "RUB",
+  "amountUnit": "kopeck",
+  "agencies": [
+    {
+      "id": "north",
+      "name": "Северный маршрут",
+      "paymentConnection": "mock",
+      "catalog": [
+        { "id": "transfer", "name": "Трансфер из Петрозаводска", "priceKopecks": 300000, "pricing": "per_group" },
+        { "id": "walk", "name": "Экскурсия по экотропе", "priceKopecks": 60000, "pricing": "per_person" },
+        { "id": "rafting-long", "name": "Сплав по Шуе", "priceKopecks": 140000, "pricing": "per_person" },
+        { "id": "rafting-short", "name": "Короткий сплав по Шуе", "priceKopecks": 90000, "pricing": "per_person" }
+      ]
+    },
+    {
+      "id": "volga",
+      "name": "Волжские выходные",
+      "paymentConnection": "not_configured",
+      "catalog": [
+        { "id": "volga-transfer", "name": "Трансфер из Нижнего Новгорода", "priceKopecks": 270000, "pricing": "per_group" },
+        { "id": "volga-walk", "name": "Пешеходная экскурсия по Городцу", "priceKopecks": 70000, "pricing": "per_person" }
+      ]
+    }
+  ],
+  "trip": {
+    "id": "demo-trip",
+    "agencyId": "north",
+    "title": "Выходные в Карелии",
+    "timezone": "Europe/Moscow",
+    "currentParticipantId": "ilya",
+    "participants": [
+      { "id": "anna", "name": "Анна", "preference": "Экотропа и прогулка у воды", "budgetKopecks": 180000 },
+      { "id": "maria", "name": "Мария", "preference": "Пешая экскурсия без сплава", "budgetKopecks": 170000 },
+      { "id": "ilya", "name": "Илья", "preference": "Хочу сплав", "budgetKopecks": 250000 }
+    ]
+  },
+  "budgetChange": {
+    "participantId": "ilya",
+    "budgetKopecks": 200000,
+    "participantMessage": "Мой бюджет теперь до 2 000 ₽. Можно оставить сплав?",
+    "agentMessage": "Заменил длинный сплав коротким. Твоя доля теперь 1 900 ₽, доли Анны и Марии — по 1 600 ₽."
+  },
+  "proposals": [
+    {
+      "version": 1,
+      "items": [
+        { "catalogItemId": "transfer", "time": "09:00", "participantIds": ["anna", "maria", "ilya"] },
+        { "catalogItemId": "walk", "time": "11:00", "participantIds": ["anna", "maria"] },
+        { "catalogItemId": "rafting-long", "time": "11:00", "participantIds": ["ilya"] }
+      ],
+      "sharesKopecks": { "anna": 160000, "maria": 160000, "ilya": 240000 },
+      "totalKopecks": 560000
+    },
+    {
+      "version": 2,
+      "items": [
+        { "catalogItemId": "transfer", "time": "09:00", "participantIds": ["anna", "maria", "ilya"] },
+        { "catalogItemId": "walk", "time": "11:00", "participantIds": ["anna", "maria"] },
+        { "catalogItemId": "rafting-short", "time": "11:00", "participantIds": ["ilya"] }
+      ],
+      "sharesKopecks": { "anna": 160000, "maria": 160000, "ilya": 190000 },
+      "totalKopecks": 510000
+    }
+  ],
+  "order": { "id": "DEMO-001", "tripId": "demo-trip", "proposalVersion": 2 },
+  "demoSteps": [
+    {
+      "id": "initial-proposal",
+      "title": "Первая версия программы",
+      "proposalVersion": 1,
+      "approvals": { "anna": 1 }
+    },
+    {
+      "id": "revised-proposal",
+      "title": "После изменения бюджета",
+      "proposalVersion": 2,
+      "showBudgetChange": true,
+      "approvals": { "anna": 1 },
+      "participantHint": "Программа изменилась. Подтвердите новую версию."
+    },
+    {
+      "id": "approved",
+      "title": "Согласовано всеми участниками",
+      "proposalVersion": 2,
+      "showBudgetChange": true,
+      "approvals": { "anna": 2, "maria": 2, "ilya": 2 },
+      "orderId": "DEMO-001",
+      "payments": { "anna": "not_created", "maria": "not_created", "ilya": "not_created" }
+    },
+    {
+      "id": "creating",
+      "title": "Создаются платежи",
+      "proposalVersion": 2,
+      "showBudgetChange": true,
+      "approvals": { "anna": 2, "maria": 2, "ilya": 2 },
+      "orderId": "DEMO-001",
+      "payments": { "anna": "creating", "maria": "creating", "ilya": "creating" }
+    },
+    {
+      "id": "awaiting-payment",
+      "title": "Ожидается оплата",
+      "proposalVersion": 2,
+      "showBudgetChange": true,
+      "approvals": { "anna": 2, "maria": 2, "ilya": 2 },
+      "orderId": "DEMO-001",
+      "payments": { "anna": "pending", "maria": "pending", "ilya": "pending" }
+    },
+    {
+      "id": "two-paid",
+      "title": "Оплатили двое из троих",
+      "proposalVersion": 2,
+      "showBudgetChange": true,
+      "approvals": { "anna": 2, "maria": 2, "ilya": 2 },
+      "orderId": "DEMO-001",
+      "payments": { "anna": "succeeded", "maria": "succeeded", "ilya": "pending" },
+      "managerHint": "Ожидаем оплату Ильи."
+    },
+    {
+      "id": "all-paid",
+      "title": "Готов к бронированию",
+      "proposalVersion": 2,
+      "showBudgetChange": true,
+      "approvals": { "anna": 2, "maria": 2, "ilya": 2 },
+      "orderId": "DEMO-001",
+      "payments": { "anna": "succeeded", "maria": "succeeded", "ilya": "succeeded" },
+      "managerHint": "Все доли оплачены. Можно переходить к бронированию."
+    }
+  ],
+  "alternatePaymentStates": [
+    {
+      "id": "payment-unknown",
+      "basedOn": "two-paid",
+      "participantId": "ilya",
+      "status": "unknown",
+      "participantHint": "Проверяем результат создания платежа.",
+      "managerHint": "Платёж Ильи требует сверки. Повторное создание заблокировано."
+    },
+    {
+      "id": "payment-canceled",
+      "basedOn": "two-paid",
+      "participantId": "ilya",
+      "status": "canceled",
+      "participantHint": "Платёж отменён.",
+      "managerHint": "Платёж Ильи отменён. Заказ ожидает оплаты."
+    }
+  ],
+  "paymentLabels": {
+    "not_created": "Платёж не создан",
+    "creating": "Создаётся",
+    "pending": "Ожидает оплаты",
+    "succeeded": "Оплачен",
+    "unknown": "Требуется сверка",
+    "canceled": "Отменён"
+  }
+}

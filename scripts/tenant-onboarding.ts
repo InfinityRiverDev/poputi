@@ -9,6 +9,7 @@ const catalogService = z.object({
   category: z.string().min(1).max(80),
   price: z.number().finite().min(0).max(10000000),
   currency: z.literal('RUB'),
+  pricing: z.enum(['per_person', 'per_group']).optional(),
   durationMinutes: z.number().int().min(1).max(10080).optional(),
 }).strict();
 
@@ -52,7 +53,7 @@ async function main(){
  try{await mongo.connect();const db=mongo.db(process.env.MONGODB_DB??'poputi'),agencies=db.collection<any>('agencies');
   const existing=await agencies.findOne({_id:agencyId});
   if(values.name||values.shop||values['token-env']||!existing){
-   const config=z.object({name:z.string().trim().min(2).max(120),shopId:z.string().regex(/^\d{3,20}$/),mcpTokenEnv:z.string().regex(/^YOOKASSA_MCP_TOKEN(?:_[A-Z0-9]+)*$/)}).parse({name:values.name??existing?.name,shopId:values.shop??existing?.shopId,mcpTokenEnv:values['token-env']??existing?.mcpTokenEnv});
+   const config=z.object({name:z.string().trim().min(2).max(120),shopId:z.string().regex(/^\d{3,20}$/),mcpTokenEnv:z.string().regex(/^YOOKASSA_MCP_TOKEN(?:_[A-Z0-9_]+)?$/)}).parse({name:values.name??existing?.name,shopId:values.shop??existing?.shopId,mcpTokenEnv:values['token-env']??existing?.mcpTokenEnv});
    if(!process.env[config.mcpTokenEnv])throw new Error('Referenced MCP token environment variable is missing');
    await agencies.updateOne({_id:agencyId},{$set:{...config,mcpEndpoint:'https://mcp.yookassa.ru/hackathon',paymentsMode:'test',currency:'RUB',updatedAt:new Date()},$setOnInsert:{createdAt:new Date()}},{upsert:true});
   }

@@ -20,7 +20,8 @@
     "fastify": "^5.0.0",
     "mongodb": "^6.0.0",
     "zod": "^4.6.7",
-    "@poputi/integrations": "*"
+    "@poputi/integrations": "*",
+    "@poputi/domain": "*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
