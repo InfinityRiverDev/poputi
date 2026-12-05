@@ -1,0 +1,28 @@
+{
+  "name": "poputi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @poputi/api\" \"npm run dev -w @poputi/web\"",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && npm run test:catalog",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "verify:services": "node --env-file=.env --import tsx scripts/verify-services.ts",
+    "tenant:onboard": "tsx scripts/tenant-onboarding.ts",
+    "test:catalog": "tsx --test scripts/test/*.test.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "typescript": "^5.9.0",
+    "tsx": "^4.20.0",
+    "@types/node": "^24.0.0"
+  }
+}

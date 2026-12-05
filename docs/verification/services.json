@@ -1,0 +1,15 @@
+{
+  "checkedAt": "2026-12-05T12:33:15.366Z",
+  "mongodb": {
+    "ok": true,
+    "database": "poputi",
+    "writeVerified": true
+  },
+  "deepseek": {
+    "ok": true,
+    "replyPresent": true,
+    "planPresent": true,
+    "destination": "Казань",
+    "model": "deepseek-chat"
+  }
+}

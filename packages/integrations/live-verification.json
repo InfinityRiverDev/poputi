@@ -1,0 +1,257 @@
+{
+  "checkedAt": "2026-12-05T12:29:21.686Z",
+  "endpoint": "https://mcp.yookassa.ru/hackathon",
+  "tools": [
+    "create_payment",
+    "get_payment",
+    "get_payments",
+    "create_invoice",
+    "get_invoice",
+    "create_refund",
+    "get_refunds",
+    "get_refund",
+    "get_receipts"
+  ],
+  "createPayment": {
+    "id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+    "status": "pending",
+    "amount": {
+      "value": "10.00",
+      "currency": "RUB"
+    },
+    "confirmation_url": "https://yoomoney.ru/checkout/payments/v2/contract?orderId=32a6175b-000f-5001-8000-1c3fc1d4b040",
+    "description": "По пути: проверка интеграции 10 RUB",
+    "created_at": "2026-12-05T12:29:15.807Z"
+  },
+  "getPayment": {
+    "id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+    "status": "succeeded",
+    "amount": {
+      "value": "10.00",
+      "currency": "RUB"
+    },
+    "description": "По пути: проверка интеграции 10 RUB",
+    "created_at": "2026-12-05T12:29:15.807Z"
+  },
+  "receipts": {
+    "items": [
+      {
+        "id": "ra-32a61800-0003-0050-820c-4fe0c7d8e675",
+        "type": "refund",
+        "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+        "refund_id": "32a61800-0015-5001-8000-1bd8bb007174",
+        "status": "succeeded",
+        "fiscal_document_number": "1992245438",
+        "fiscal_storage_number": "9286000100001341",
+        "fiscal_attribute": "3252179613",
+        "registered_at": "2026-12-05T12:32:21.000Z",
+        "items": [
+          {
+            "description": "Тест интеграции По пути",
+            "amount": {
+              "value": "7.00",
+              "currency": "RUB"
+            },
+            "vat_code": 1,
+            "quantity": 1,
+            "measure": "piece",
+            "payment_subject": "service",
+            "payment_mode": "full_payment"
+          }
+        ],
+        "tax_system_code": 1
+      },
+      {
+        "id": "ra-32a617ff-0003-0050-6ca5-b95b3ba079f8",
+        "type": "refund",
+        "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+        "refund_id": "32a617ff-0015-5001-8000-1663e02060d0",
+        "status": "succeeded",
+        "fiscal_document_number": "529916740",
+        "fiscal_storage_number": "9286000100001341",
+        "fiscal_attribute": "4007175906",
+        "registered_at": "2026-12-05T12:32:20.000Z",
+        "items": [
+          {
+            "description": "Тест интеграции По пути",
+            "amount": {
+              "value": "3.00",
+              "currency": "RUB"
+            },
+            "vat_code": 1,
+            "quantity": 1,
+            "measure": "piece",
+            "payment_subject": "service",
+            "payment_mode": "full_payment"
+          }
+        ],
+        "tax_system_code": 1
+      },
+      {
+        "id": "ra-32a617b1-0003-0050-b308-b0dc92e93919",
+        "type": "payment",
+        "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+        "status": "succeeded",
+        "fiscal_document_number": "2015199649",
+        "fiscal_storage_number": "9286000100001341",
+        "fiscal_attribute": "1040818333",
+        "registered_at": "2026-12-05T12:31:01.000Z",
+        "items": [
+          {
+            "description": "Тест интеграции По пути",
+            "amount": {
+              "value": "10.00",
+              "currency": "RUB"
+            },
+            "vat_code": 1,
+            "quantity": 1,
+            "measure": "piece",
+            "payment_subject": "service",
+            "payment_mode": "full_payment"
+          }
+        ],
+        "tax_system_code": 1
+      }
+    ]
+  },
+  "createInvoice": {
+    "id": "in-32a617d3-0000-0050-eb6b-29af390e9007",
+    "status": "pending",
+    "amount": {
+      "value": "10.00",
+      "currency": "RUB"
+    },
+    "url": "https://yookassa.ru/my/i/axQEE_tWOfW8/a",
+    "description": "По пути: тест счета 10 RUB",
+    "expires_at": "2026-12-05T13:31:22.322Z"
+  },
+  "getInvoice": {
+    "id": "in-32a617d3-0000-0050-eb6b-29af390e9007",
+    "status": "pending",
+    "amount": {
+      "value": "10.00",
+      "currency": "RUB"
+    },
+    "url": "https://yookassa.ru/my/i/axQEE_tWOfW8/a",
+    "description": "По пути: тест счета 10 RUB",
+    "expires_at": "2026-12-05T13:31:22.322Z"
+  },
+  "lastReadAt": "2026-12-05T12:31:40.544Z",
+  "refunds": [
+    {
+      "id": "32a617ff-0015-5001-8000-1663e02060d0",
+      "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+      "status": "succeeded",
+      "amount": {
+        "value": "3.00",
+        "currency": "RUB"
+      },
+      "created_at": "2026-12-05T12:31:59.004Z",
+      "description": "Авторизованный тестовый возврат 3.00 RUB"
+    },
+    {
+      "id": "32a61800-0015-5001-8000-1bd8bb007174",
+      "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+      "status": "succeeded",
+      "amount": {
+        "value": "7.00",
+        "currency": "RUB"
+      },
+      "created_at": "2026-12-05T12:32:00.257Z",
+      "description": "Авторизованный тестовый возврат 7.00 RUB"
+    }
+  ],
+  "refundsList": {
+    "items": [
+      {
+        "id": "32a61800-0015-5001-8000-1bd8bb007174",
+        "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+        "status": "succeeded",
+        "amount": {
+          "value": "7.00",
+          "currency": "RUB"
+        },
+        "created_at": "2026-12-05T12:32:00.257Z",
+        "description": "Авторизованный тестовый возврат 7.00 RUB"
+      },
+      {
+        "id": "32a617ff-0015-5001-8000-1663e02060d0",
+        "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+        "status": "succeeded",
+        "amount": {
+          "value": "3.00",
+          "currency": "RUB"
+        },
+        "created_at": "2026-12-05T12:31:59.004Z",
+        "description": "Авторизованный тестовый возврат 3.00 RUB"
+      }
+    ]
+  },
+  "unknownPayment": {
+    "code": "TOOL_FAILED",
+    "readOnly": true
+  },
+  "refundReceipts": [
+    {
+      "items": [
+        {
+          "id": "ra-32a617ff-0003-0050-6ca5-b95b3ba079f8",
+          "type": "refund",
+          "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+          "refund_id": "32a617ff-0015-5001-8000-1663e02060d0",
+          "status": "succeeded",
+          "fiscal_document_number": "529916740",
+          "fiscal_storage_number": "9286000100001341",
+          "fiscal_attribute": "4007175906",
+          "registered_at": "2026-12-05T12:32:20.000Z",
+          "items": [
+            {
+              "description": "Тест интеграции По пути",
+              "amount": {
+                "value": "3.00",
+                "currency": "RUB"
+              },
+              "vat_code": 1,
+              "quantity": 1,
+              "measure": "piece",
+              "payment_subject": "service",
+              "payment_mode": "full_payment"
+            }
+          ],
+          "tax_system_code": 1
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "id": "ra-32a61800-0003-0050-820c-4fe0c7d8e675",
+          "type": "refund",
+          "payment_id": "32a6175b-000f-5001-8000-1c3fc1d4b040",
+          "refund_id": "32a61800-0015-5001-8000-1bd8bb007174",
+          "status": "succeeded",
+          "fiscal_document_number": "1992245438",
+          "fiscal_storage_number": "9286000100001341",
+          "fiscal_attribute": "3252179613",
+          "registered_at": "2026-12-05T12:32:21.000Z",
+          "items": [
+            {
+              "description": "Тест интеграции По пути",
+              "amount": {
+                "value": "7.00",
+                "currency": "RUB"
+              },
+              "vat_code": 1,
+              "quantity": 1,
+              "measure": "piece",
+              "payment_subject": "service",
+              "payment_mode": "full_payment"
+            }
+          ],
+          "tax_system_code": 1
+        }
+      ]
+    }
+  ],
+  "reconciledAt": "2026-12-05T12:32:58.723Z"
+}

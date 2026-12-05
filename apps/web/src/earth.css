@@ -1,0 +1,9 @@
+.earth-scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:linear-gradient(180deg,#0789d5 0%,#30adeb 48%,#b0e2f3 82%,#d9f0ef 100%)}
+.earth-scene:before{content:"";position:absolute;inset:0;background:url('/assets/sky-v3.png') center top/cover no-repeat;opacity:1}
+.earth-webgl{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
+.earth-webgl canvas{display:block;width:100%;height:100%}
+.earth-scene--ready .earth-webgl{opacity:1}
+.earth-fallback{position:absolute;width:440vw;height:440vw;left:-170vw;top:66vh;border-radius:50%;background:linear-gradient(180deg,#c8edf699 0%,transparent 8%),url('/assets/planet-terrain-v3.png') center 28%/28.57% 28.57% repeat;filter:brightness(1.08) saturate(1.1);box-shadow:0 -2px 5px #fff,0 -8px 20px #c6f7ff,0 -14px 38px #5de5ff80;opacity:1;transition:opacity 1.2s ease}
+.earth-scene--ready .earth-fallback{opacity:0}
+.earth-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 82% 28%,#ffffff0a,transparent 55%)}
+@media(prefers-reduced-motion:reduce){.earth-webgl,.earth-fallback{transition:none}}

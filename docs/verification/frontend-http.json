@@ -1,0 +1,19 @@
+{
+  "time": "2026-12-05T12:42:22.728Z",
+  "checks": [
+    {
+      "name": "anonymous session",
+      "result": "passed"
+    },
+    {
+      "name": "register synthetic user",
+      "result": "failed",
+      "detail": "Expected values to be strictly equal:\n\n200 !== 201\n"
+    }
+  ],
+  "notes": [
+    "Synthetic user/trip records retained for reproducibility.",
+    "No real booking or payment creation is performed by this script.",
+    "Credentials and session cookies are not written to this report."
+  ]
+}

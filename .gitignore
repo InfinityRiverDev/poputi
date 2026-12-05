@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+*.tsbuildinfo
+.private/
+
+.private-audit.json
+apps/*/package-lock.json
+packages/*/package-lock.json

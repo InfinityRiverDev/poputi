@@ -1,0 +1,7 @@
+{
+  "services": [
+    {"id":"shared-transfer","title":"Общий трансфер","description":"Демонстрационная услуга тестового каталога. Не подтверждает наличие транспорта.","category":"transport","price":3000,"currency":"RUB","durationMinutes":150},
+    {"id":"forest-walk","title":"Прогулка с гидом","description":"Пример услуги для хакатона, без реального бронирования.","category":"activity","price":600,"currency":"RUB","durationMinutes":120},
+    {"id":"river-rafting","title":"Сплав с инструктором","description":"Пример услуги тестового каталога. Доступность не проверяется.","category":"activity","price":900,"currency":"RUB","durationMinutes":120}
+  ]
+}

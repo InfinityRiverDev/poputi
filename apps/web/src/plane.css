@@ -1,0 +1,26 @@
+.paper-plane{display:inline-block;pointer-events:none;color:#f8ffff;user-select:none;contain:layout style;flex-shrink:0}
+.paper-plane__art{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 3px 4px #23496a20)}
+.paper-plane__trail{opacity:.5}
+.paper-plane--flying{position:fixed;z-index:0;left:0;top:0;width:144px;height:68px;opacity:0;will-change:transform;animation:paper-plane-flight 30s cubic-bezier(.4,.1,.6,.9) infinite}
+.paper-plane--loading{position:relative;width:47px;height:35px;color:#497585;overflow:visible}
+.paper-plane--loading .paper-plane__art{width:74px;height:36px;position:absolute;left:-18px;top:0;animation:paper-plane-loading 2.8s ease-in-out infinite}
+.paper-plane--loading .paper-plane__trail{stroke:#497585;stroke-width:2;opacity:.55;animation:paper-plane-trail 1.4s ease-in-out infinite}
+.paper-plane--paused,.paper-plane--paused *{animation-play-state:paused!important}
+@keyframes paper-plane-flight{0%{opacity:0;transform:translate(-180px,45vh) rotate(-14deg)}5%{opacity:.85}24%{transform:translate(22vw,20vh) rotate(-8deg)}45%{transform:translate(52vw,17vh) rotate(12deg)}65%{transform:translate(77vw,34vh) rotate(5deg);opacity:.85}82%{transform:translate(calc(100vw + 180px),25vh) rotate(-12deg);opacity:0}100%{transform:translate(calc(100vw + 180px),25vh) rotate(-12deg);opacity:0}}
+@keyframes paper-plane-loading{0%,100%{transform:translate(-1px,3px) rotate(-8deg)}50%{transform:translate(3px,-4px) rotate(4deg)}}
+@keyframes paper-plane-trail{0%,100%{opacity:.3;stroke-dashoffset:0}50%{opacity:.8;stroke-dashoffset:8}}
+@media(max-width:700px){.paper-plane--flying{width:100px;height:48px}}
+@media(prefers-reduced-motion:reduce){.paper-plane--flying{display:none}.paper-plane--loading .paper-plane__art,.paper-plane--loading .paper-plane__trail{animation:none}.paper-plane--loading .paper-plane__trail{opacity:.7}}
+
+/* A continuous orbit has no speed jumps at intermediate keyframes. */
+.paper-plane--flying{width:124px;height:58px;z-index:1;opacity:.88;animation:paper-plane-orbit 52s linear infinite;offset-path:ellipse(65vw 17vh at 50vw 28vh);offset-rotate:auto 24deg;offset-anchor:72% 50%;will-change:offset-distance;transform:none}
+.paper-plane--flying .paper-plane__art{filter:drop-shadow(0 2px 3px #23496a18)}
+.paper-plane--flying .paper-plane__trail{opacity:.3}
+@keyframes paper-plane-orbit{from{offset-distance:0%}to{offset-distance:100%}}
+.paper-plane--loading .paper-plane__art{animation:paper-plane-loading-gentle 3.6s cubic-bezier(.45,0,.55,1) infinite}
+.paper-plane--loading .paper-plane__trail{animation:paper-plane-trail-gentle 3.6s ease-in-out infinite;opacity:.4}
+@keyframes paper-plane-loading-gentle{0%,100%{transform:translate3d(0,2px,0) rotate(-3deg)}50%{transform:translate3d(2px,-2px,0) rotate(2deg)}}
+@keyframes paper-plane-trail-gentle{0%,100%{opacity:.3;stroke-dashoffset:0}50%{opacity:.5;stroke-dashoffset:3}}
+@media(max-width:700px){.paper-plane--flying{width:92px;height:43px;offset-path:ellipse(74vw 12vh at 50vw 24vh);animation-duration:58s}}
+@supports not (offset-path:ellipse(50px 20px at 50% 50%)){.paper-plane--flying{animation:paper-plane-flight 50s linear infinite}}
+@media(prefers-reduced-motion:reduce){.paper-plane--loading .paper-plane__art,.paper-plane--loading .paper-plane__trail{animation:none!important}}
