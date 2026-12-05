@@ -32,5 +32,86 @@ test('owner and agency isolation, quote protected, approval uses current version
 test('generation persists actual generator result; errors are sanitized',async()=>{let fail=false;const {app}=await setup(async()=>{if(fail)throw new Error('SECRET-that-must-not-leak');return {reply:'Готово',plan:{title:'Казань',destination:'Казань',date:'21 июня',people:2,total:6400,amount:3200,itinerary:[{day:1,title:'Прогулка',description:'Пешком по городу'}],pricingNote:'Оценка без бронирования'}}});try{const a=await register(app,'generation@example.test');const made=await app.inject({method:'POST',url:'/api/trips',headers:{...headers,cookie:a.cookie},payload:{request:'Хочу в Казань на двоих'}});assert.equal(made.statusCode,200);const id=made.json().trip.id;for(let i=0;i<20;i++){const t=(await app.inject({url:'/api/trips/'+id,headers:{cookie:a.cookie}})).json().trip;if(t.generationStatus==='ready'){assert.equal(t.total,6400);assert.equal(t.quoteStatus,'estimate');assert(t.pricingNote.includes('не подтверждённая'));break}await new Promise(r=>setImmediate(r));if(i===19)assert.fail('Generation did not complete')}fail=true;await app.inject({method:'POST',url:`/api/trips/${id}/messages`,headers:{...headers,cookie:a.cookie},payload:{text:'Измени бюджет'}});await new Promise(r=>setImmediate(r));const result=(await app.inject({url:'/api/trips/'+id,headers:{cookie:a.cookie}})).json().trip;assert.equal(result.generationStatus,'error');assert(!JSON.stringify(result).includes('SECRET-that-must-not-leak'));assert.equal(result.approvedVersion,null)}finally{await app.close()}});
 test('payment intent alone preserves approved version and never mutates financial state',async()=>{const {app,db}=await setup(async()=>({reply:'Можно перейти к проверенной оплате',action:'request_payment'}));try{const a=await register(app,'intent@example.test'),id=randomUUID();await db.collection('trips').insertOne({_id:id,userId:a.user.id,agencyId:'test-agency',request:'Казань',title:'Казань',stage:'agreed',version:4,approvedVersion:4,generationStatus:'ready',progress:100,messages:[],itinerary:[{day:1,title:'Город',description:'Пешая прогулка'}],total:6400,amount:3200,payment:null});const response=await app.inject({method:'POST',url:`/api/trips/${id}/messages`,headers:{...headers,cookie:a.cookie},payload:{text:'Хочу оплатить'}});assert.equal(response.statusCode,200);await new Promise(r=>setImmediate(r));const t=(await app.inject({url:'/api/trips/'+id,headers:{cookie:a.cookie}})).json().trip;assert.equal(t.agentAction,'request_payment');assert.equal(t.version,4);assert.equal(t.approvedVersion,4);assert.equal(t.stage,'agreed');assert.equal(t.payment,null)}finally{await app.close()}});
 test('late generation cannot overwrite canceled trip; paid program rejects mutations',async()=>{let finish!:(value:any)=>void;const pending=new Promise(resolve=>{finish=resolve});const {app,db}=await setup(async()=>pending);try{const a=await register(app,'race@example.test'),created=await app.inject({method:'POST',url:'/api/trips',headers:{...headers,cookie:a.cookie},payload:{request:'Поехать на выходные'}}),id=created.json().trip.id;assert.equal((await app.inject({method:'POST',url:`/api/trips/${id}/approve`,headers:{...headers,cookie:a.cookie},payload:{version:1}})).statusCode,409);assert.equal((await app.inject({method:'PATCH',url:'/api/trips/'+id,headers:{...headers,cookie:a.cookie},payload:{stage:'canceled'}})).statusCode,200);finish({reply:'Поздний ответ',plan:{title:'Поздняя программа',destination:'Горы',date:'Завтра',people:1,total:1000,amount:1000,itinerary:[],pricingNote:'Оценка'}});await new Promise(r=>setImmediate(r));const canceled=(await app.inject({url:'/api/trips/'+id,headers:{cookie:a.cookie}})).json().trip;assert.equal(canceled.stage,'canceled');await db.collection('trips').updateOne({_id:id},{$set:{stage:'paid'}});for(const payload of [{date:'Другие даты'},{request:'Новая поездка'},{stage:'canceled'}])assert.equal((await app.inject({method:'PATCH',url:'/api/trips/'+id,headers:{...headers,cookie:a.cookie},payload})).statusCode,409)}finally{finish({reply:'Завершено'});await app.close()}});
-test('same email can exist in separate agencies but sessions cannot cross instances',async()=>{const db=new MemoryDb(),a=await createApp({db:db as unknown as Db,origin,agencyId:'tenant-a'}),b=await createApp({db:db as unknown as Db,origin,agencyId:'tenant-b'});try{await Promise.all([a.ready(),b.ready()]);const first=await register(a,'tenant@example.test'),second=await register(b,'tenant@example.test');assert.notEqual(first.user.id,second.user.id);assert.deepEqual((await b.inject({url:'/api/auth/me',headers:{cookie:first.cookie}})).json(),{user:null});assert.equal((await b.inject({url:'/api/trips',headers:{cookie:first.cookie}})).statusCode,401)}finally{await a.close();await b.close()}});
-test('pending payment locks regeneration and cancellation including CAS acquisition race',async()=>{const {app,db}=await setup();try{const a=await register(app,'lock@example.test'),id=randomUUID(),collection=db.collection('trips');await collection.insertOne({_id:id,userId:a.user.id,agencyId:'test-agency',title:'Locked',request:'Исходная поездка',stage:'agreed',version:2,approvedVersion:2,generationStatus:'ready',messages:[],paymentLock:{version:2,recordId:'payment-1'},payment:{status:'pending'}});for(const payload of [{date:'Завтра'},{request:'Изменённая программа'},{stage:'canceled'}])assert.equal((await app.inject({method:'PATCH',url:'/api/trips/'+id,headers:{...headers,cookie:a.cookie},payload})).statusCode,409);await collection.updateOne({_id:id},{$set:{paymentLock:null,payment:null}});const original=collection.findOneAndUpdate.bind(collection);collection.findOneAndUpdate=async(q:any,c:any)=>{await collection.updateOne({_id:id},{$set:{paymentLock:{version:2,recordId:'acquired-concurrently'}}});return original(q,c)};assert.equal((await app.inject({method:'PATCH',url:'/api/trips/'+id,headers:{...headers,cookie:a.cookie},payload:{stage:'canceled'}})).statusCode,409);assert.equal((await collection.findOne({_id:id})).stage,'agreed')}finally{await app.close()}});
+test('same email can exist in separate agencies but sessions cannot cross instances',async()=>{const db=new MemoryDb(),a=await createApp({db:db as unknown as Db,origin,agencyId:'tenant-a'}),b=await createApp({db:db as unknown as Db,origin,agencyId:'tenant-b'});try{await Promise.all([a.ready(),b.ready()]);const first=await register(a,'tenant@example.test'),second=await register(b,'tenant@example.test');assert.notEqual(first.user.id,second.user.id);assert.deepEqual((await b.inject({url:'/api/auth/me',headers:{cookie:first.cookie}})).json(),{user:null});assert.equal((await b.inject({url:'/api/trips',headers:{cookie:first.cookie}})).statusCode,401);assert.equal((await b.inject({method:'POST',url:'/api/auth/logout',headers:{...headers,cookie:first.cookie},payload:{}})).statusCode,200);assert.equal((await a.inject({url:'/api/auth/me',headers:{cookie:first.cookie}})).json().user.id,first.user.id)}finally{await a.close();await b.close()}});
+test('pending payment locks regeneration and cancellation including CAS acquisition race',async()=>{const {app,db}=await setup();try{const a=await register(app,'lock@example.test'),id=randomUUID(),collection=db.collection('trips');await collection.insertOne({_id:id,userId:a.user.id,agencyId:'test-agency',title:'Locked',request:'Исходная поездка',stage:'agreed',version:2,approvedVersion:2,generationStatus:'ready',messages:[],paymentLock:{version:2,recordId:'payment-1'},payment:{status:'pending'}});for(const payload of [{title:'Новое название'},{date:'Завтра'},{request:'Изменённая программа'},{stage:'canceled'}])assert.equal((await app.inject({method:'PATCH',url:'/api/trips/'+id,headers:{...headers,cookie:a.cookie},payload})).statusCode,409);await collection.updateOne({_id:id},{$set:{paymentLock:null,payment:null}});await collection.updateOne({_id:id},{$set:{stage:'ready',approvedVersion:null}});const original=collection.findOneAndUpdate.bind(collection);collection.findOneAndUpdate=async(q:any,c:any)=>{await collection.updateOne({_id:id},{$set:{paymentLock:{version:2,recordId:'acquired-concurrently'}}});return original(q,c)};assert.equal((await app.inject({method:'PATCH',url:'/api/trips/'+id,headers:{...headers,cookie:a.cookie},payload:{stage:'canceled'}})).statusCode,409);assert.equal((await collection.findOne({_id:id})).stage,'ready');await collection.updateOne({_id:id},{$set:{paymentLock:null}});const approval=await app.inject({method:'POST',url:'/api/trips/'+id+'/approve',headers:{...headers,cookie:a.cookie},payload:{version:2}});assert.equal(approval.statusCode,409);assert.equal((await collection.findOne({_id:id})).approvedVersion,null)}finally{await app.close()}});
+
+
+test('copy keeps an independent approval and no inherited payment or generation context', async () => {
+  let finish!: (value: { reply: string; action: 'request_payment' }) => void;
+  const response = new Promise<{ reply: string; action: 'request_payment' }>(resolve => { finish = resolve; });
+  const { app, db } = await setup(async () => response);
+  try {
+    const { user, cookie } = await register(app, 'copy@example.test');
+    const id = randomUUID();
+    const trips = db.collection('trips');
+    const payment = { status: 'pending', confirmationUrl: 'https://example.test/test-payment' };
+    const paymentLock = { recordId: 'original-payment', version: 4 };
+    await trips.insertOne({
+      _id: id, userId: user.id, agencyId: 'test-agency',
+      title: 'Казань', request: 'Поездка в Казань', stage: 'agreed',
+      version: 4, approvedVersion: 4, generationStatus: 'ready',
+      itinerary: [{ day: 1, title: 'Прогулка', description: 'Город' }],
+      payment, paymentLock, quoteStatus: 'confirmed', agentAction: 'request_payment',
+      generationBaseStage: 'agreed', generationBaseApprovedVersion: 4,
+      generationBaseVersion: 4, generationBasePayment: payment,
+    });
+
+    const copied = await app.inject({
+      method: 'POST', url: '/api/trips/' + id + '/copy', headers: { ...headers, cookie }, payload: {},
+    });
+    assert.equal(copied.statusCode, 200, copied.body);
+    const copyId = copied.json().trip.id;
+    assert.notEqual(copyId, id);
+    const pending = await trips.findOne({ _id: copyId });
+    assert.ok(pending);
+    assert.deepEqual(Object.keys(pending).filter(key => key.startsWith('generationBase')), []);
+    assert.equal(pending.paymentLock, null);
+    assert.equal(pending.agentAction, 'none');
+
+    finish({ reply: 'Можно перейти к оплате', action: 'request_payment' });
+    await new Promise(resolve => setImmediate(resolve));
+    const copy = (await app.inject({ url: '/api/trips/' + copyId, headers: { cookie } })).json().trip;
+    assert.equal(copy.agentAction, 'request_payment');
+    assert.equal(copy.version, 1);
+    assert.notEqual(copy.stage, 'agreed');
+    assert.equal(copy.approvedVersion, null);
+    assert.equal(copy.payment, null);
+    assert.equal(copy.quoteStatus, 'estimate');
+    const source = await trips.findOne({ _id: id });
+    assert.equal(source.approvedVersion, 4);
+    assert.deepEqual(source.payment, payment);
+    assert.deepEqual(source.paymentLock, paymentLock);
+  } finally {
+    finish({ reply: 'Завершено', action: 'request_payment' });
+    await app.close();
+  }
+});
+
+test('restart marks interrupted generations for one agency while preserving payments', async () => {
+  const db = new MemoryDb();
+  const trips = db.collection('trips');
+  const payment = { status: 'unknown' };
+  const paymentLock = { recordId: 'uncertain-payment', version: 4 };
+  const trip = {
+    _id: randomUUID(), agencyId: 'test-agency', stage: 'agreed',
+    version: 4, approvedVersion: 4, generationStatus: 'running',
+    generationToken: 'stale', generationBaseApprovedVersion: 4, payment, paymentLock,
+  };
+  const other = { ...trip, _id: randomUUID(), agencyId: 'other-agency' };
+  await trips.insertOne(trip);
+  await trips.insertOne(other);
+  const app = await createApp({ db: db as unknown as Db, origin, agencyId: 'test-agency' });
+  try {
+    const recovered = await trips.findOne({ _id: trip._id });
+    assert.equal(recovered.generationStatus, 'error');
+    assert.equal(recovered.generationToken, undefined);
+    assert.equal(recovered.generationBaseApprovedVersion, undefined);
+    assert.equal(recovered.stage, 'agreed');
+    assert.equal(recovered.approvedVersion, 4);
+    assert.deepEqual(recovered.payment, payment);
+    assert.deepEqual(recovered.paymentLock, paymentLock);
+    assert.deepEqual(await trips.findOne({ _id: other._id }), other);
+  } finally {
+    await app.close();
+  }
+});
