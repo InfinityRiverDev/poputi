@@ -22,6 +22,7 @@ test('only allowlisted trip and catalogue fields are sent, with structured bound
  let outbound = '';
  const catalogue={services:[...Array.from({length:24},(_,i)=>({
   id:`service-${i}`,title:'Экскурсия',description:'Описание',category:'Прогулка',price:100,currency:'RUB',
+  ...(i===0?{pricing:'per_group'}:{}),
   internal:'never-forward-nested-catalogue-field',
  }))],internal:'never-forward-catalogue-field'};
  await generateTrip('Казань',[],{
@@ -37,6 +38,8 @@ test('only allowlisted trip and catalogue fields are sent, with structured bound
  assert.equal(context.current.stage,'ready');
  assert.equal(context.current.catalog.services.length,20);
  assert.equal(context.current.catalog.services[0].price,100);
+ assert.equal(context.current.catalog.services[0].pricing,'per_group');
+ assert.equal(context.current.catalog.services[1].pricing,'per_person');
  assert.deepEqual(context.current.itinerary,[{day:1,title:'Прогулка',description:'Описание'}]);
 });
 

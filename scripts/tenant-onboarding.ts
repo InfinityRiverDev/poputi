@@ -2,6 +2,8 @@ import {parseArgs} from 'node:util';
 import {readFile} from 'node:fs/promises';
 import {z} from 'zod';
 const id=z.string().regex(/^[a-z][a-z0-9_-]{1,63}$/);
+export const McpTokenEnvSchema = z.string().regex(/^YOOKASSA_MCP_TOKEN(?:_[A-Z0-9]+)*$/);
+
 const catalogService = z.object({
   id: z.string().regex(/^[a-z0-9_-]{1,80}$/),
   title: z.string().trim().min(1).max(160),
@@ -53,7 +55,7 @@ async function main(){
  try{await mongo.connect();const db=mongo.db(process.env.MONGODB_DB??'poputi'),agencies=db.collection<any>('agencies');
   const existing=await agencies.findOne({_id:agencyId});
   if(values.name||values.shop||values['token-env']||!existing){
-   const config=z.object({name:z.string().trim().min(2).max(120),shopId:z.string().regex(/^\d{3,20}$/),mcpTokenEnv:z.string().regex(/^YOOKASSA_MCP_TOKEN(?:_[A-Z0-9_]+)?$/)}).parse({name:values.name??existing?.name,shopId:values.shop??existing?.shopId,mcpTokenEnv:values['token-env']??existing?.mcpTokenEnv});
+   const config=z.object({name:z.string().trim().min(2).max(120),shopId:z.string().regex(/^\d{3,20}$/),mcpTokenEnv:McpTokenEnvSchema}).parse({name:values.name??existing?.name,shopId:values.shop??existing?.shopId,mcpTokenEnv:values['token-env']??existing?.mcpTokenEnv});
    if(!process.env[config.mcpTokenEnv])throw new Error('Referenced MCP token environment variable is missing');
    await agencies.updateOne({_id:agencyId},{$set:{...config,mcpEndpoint:'https://mcp.yookassa.ru/hackathon',paymentsMode:'test',currency:'RUB',updatedAt:new Date()},$setOnInsert:{createdAt:new Date()}},{upsert:true});
   }

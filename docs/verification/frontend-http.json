@@ -1,5 +1,6 @@
 {
-  "time": "2026-12-05T13:01:12.450Z",
+  "time": "2026-12-05T13:24:55.803Z",
+  "environment": "configured API",
   "checks": [
     {
       "name": "anonymous session",
@@ -38,7 +39,7 @@
       "result": "passed"
     },
     {
-      "name": "real model clarification or ready result",
+      "name": "guide returns clarification or a ready result",
       "result": "passed"
     },
     {
@@ -50,11 +51,23 @@
       "result": "passed"
     },
     {
+      "name": "a revised route clears approval and rejects the old version",
+      "result": "passed"
+    },
+    {
+      "name": "copy starts separate and unapproved",
+      "result": "passed"
+    },
+    {
       "name": "archive round trip",
       "result": "passed"
     },
     {
       "name": "logout invalidates session",
+      "result": "passed"
+    },
+    {
+      "name": "existing synthetic user can log back in",
       "result": "passed"
     }
   ],

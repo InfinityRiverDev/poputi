@@ -46,11 +46,21 @@ export function validatedConfirmationUrl(value: unknown): string {
   if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || !trusted) throw new ApiError(502, 'PAYMENT_RESPONSE_INVALID', 'Не удалось проверить платёжную ссылку');
   return url.href;
 }
-const amount = (cents: number) => ({ value: (cents / 100).toFixed(2), currency: 'RUB' });
+export const paymentAmount = (cents: number) => ({ value: (cents / 100).toFixed(2), currency: 'RUB' as const });
+const amount = paymentAmount;
+export function paymentArguments(cents: number, title: string, email: string) {
+  return {
+    amount: amount(cents), description: ('По пути: ' + title).slice(0, 128),
+    receipt: { customer: { email }, internet: true, tax_system_code: 1, items: [{
+      description: title.slice(0, 128) || 'Поездка', amount: amount(cents), quantity: 1,
+      vat_code: 1, payment_mode: 'full_payment', payment_subject: 'service', measure: 'piece',
+    }] },
+  };
+}
 function publicPayment(p: PaymentRecord) {
   return { id: p.paymentId ?? null, status: p.status, confirmationUrl: p.status === 'pending' && p.confirmationUrl ? validatedConfirmationUrl(p.confirmationUrl) : null, amount: amount(p.cents), test: true };
 }
-function validateProvider(raw: unknown, cents: number, expectedId?: string) {
+export function validateProvider(raw: unknown, cents: number, expectedId?: string) {
   if (!raw || typeof raw !== 'object') throw new ApiError(502, 'PAYMENT_RESPONSE_INVALID', 'Не удалось проверить ответ платёжного сервиса');
   const p = raw as Record<string, any>;
   if (typeof p.id !== 'string' || !providerId.test(p.id) || (expectedId && p.id !== expectedId) || !states.has(p.status) || p.amount?.currency !== 'RUB' || typeof p.amount?.value !== 'string' || !/^\d+\.\d{2}$/.test(p.amount.value)) throw new ApiError(502, 'PAYMENT_RESPONSE_INVALID', 'Не удалось проверить ответ платёжного сервиса');
@@ -63,19 +73,15 @@ function validateProvider(raw: unknown, cents: number, expectedId?: string) {
   return { id: p.id as string, status: p.status as string, confirmationUrl };
 }
 
-export async function registerPaymentRoutes(app: FastifyInstance, context: ApiContext, options: PaymentOptions = {}) {
-  const { db, requireUser, findTrip, publicTrip, mutationSchema } = context;
+export function paymentService(db: ApiContext['db'], options: PaymentOptions = {}) {
   const env = options.env ?? process.env;
-  const records = db.collection<PaymentRecord>('payments');
-  const trips = db.collection<any>('trips');
-  await records.createIndex({ agencyId: 1, tripId: 1, version: 1 }, { unique: true });
   const limit = options.maxTestCents ?? 1_000_000;
   if (!Number.isSafeInteger(limit) || limit <= 0) throw new Error('Invalid test payment limit');
 
   function testMode() {
     if (env.PAYMENTS_MODE !== 'test') throw new ApiError(503, 'TEST_PAYMENTS_DISABLED', 'Тестовые платежи сейчас недоступны');
   }
-  async function connection(user: Document, record?: PaymentRecord) {
+  async function connection(user: Document, record?: Pick<PaymentRecord, 'agencyId' | 'shopId'>) {
     testMode();
     const agencyId = String(user.agencyId);
     const agency = await db.collection<any>('agencies').findOne({ _id: agencyId });
@@ -86,6 +92,15 @@ export async function registerPaymentRoutes(app: FastifyInstance, context: ApiCo
     const config = { token, endpoint: HACKATHON_MCP_ENDPOINT, agencyId };
     return { agency, client: await (options.clientFactory?.(config) ?? new YooKassaMcpClient(config)) };
   }
+  return { limit, testMode, connection };
+}
+
+export async function registerPaymentRoutes(app: FastifyInstance, context: ApiContext, options: PaymentOptions = {}) {
+  const { db, requireUser, findTrip, publicTrip, mutationSchema } = context;
+  const { limit, testMode, connection } = paymentService(db, options);
+  const records = db.collection<PaymentRecord>('payments');
+  const trips = db.collection<any>('trips');
+  await records.createIndex({ agencyId: 1, tripId: 1, version: 1 }, { unique: true });
   const recordQuery = (t: Document) => ({ agencyId: String(t.agencyId), userId: String(t.userId), tripId: String(t._id), version: t.version });
   async function updateTrip(t: Document, p: PaymentRecord) {
     const payment = publicPayment(p);
@@ -115,6 +130,9 @@ export async function registerPaymentRoutes(app: FastifyInstance, context: ApiCo
     const t = await findTrip(request, (request.params as { id: string }).id);
     const user = await requireUser(request);
     testMode();
+    if (t.groupOrder || t.groupPaymentLock || Object.keys(t.groupMembers ?? {}).length) {
+      throw new ApiError(409, 'GROUP_PAYMENT_REQUIRED', 'Оплатите свою долю через групповой заказ');
+    }
     if (t.version !== body.version) throw new ApiError(409, 'VERSION_CONFLICT', 'Подтвердите актуальную версию поездки');
     const existing = await records.findOne(recordQuery(t));
     if (existing) {
@@ -130,7 +148,7 @@ export async function registerPaymentRoutes(app: FastifyInstance, context: ApiCo
     const recordId = createHash('sha256').update(JSON.stringify([String(t.agencyId), String(t._id), t.version])).digest('hex');
     let locked = false;
     try {
-      const snapshot = await trips.findOneAndUpdate({ _id: t._id, agencyId: t.agencyId, userId: t.userId, version: body.version, approvedVersion: body.version, stage: 'agreed', generationStatus: 'ready', paymentLock: { $in: [null, false] } }, { $set: { paymentLock: { version: body.version, recordId }, updatedAt: new Date() } }, { returnDocument: 'after' });
+      const snapshot = await trips.findOneAndUpdate({ _id: t._id, agencyId: t.agencyId, userId: t.userId, version: body.version, approvedVersion: body.version, stage: 'agreed', generationStatus: 'ready', paymentLock: { $in: [null, false] }, groupOrder: { $in: [null] }, groupPaymentLock: { $in: [null, false] } }, { $set: { paymentLock: { version: body.version, recordId }, updatedAt: new Date() } }, { returnDocument: 'after' });
       if (!snapshot) throw new ApiError(409, 'PAYMENT_LOCKED', 'Поездка уже изменяется или платёж уже создаётся');
       locked = true;
       const record: PaymentRecord = { _id: recordId, ...recordQuery(t), status: 'creating', cents, shopId: agency.shopId, test: true, createdAt: new Date(), updatedAt: new Date() } as PaymentRecord;
@@ -139,7 +157,7 @@ export async function registerPaymentRoutes(app: FastifyInstance, context: ApiCo
       await updateTrip(snapshot, record);
       let verified: ReturnType<typeof validateProvider>;
       try {
-        const result = await client.createPayment({ amount: amount(cents), description: ('По пути: ' + String(t.title)).slice(0, 128), receipt: { customer: { email: buyer.data }, internet: true, tax_system_code: 1, items: [{ description: String(t.title).slice(0, 128) || 'Поездка', amount: amount(cents), quantity: 1, vat_code: 1, payment_mode: 'full_payment', payment_subject: 'service', measure: 'piece' }] } });
+        const result = await client.createPayment(paymentArguments(cents, String(t.title), buyer.data));
         verified = validateProvider(result.data, cents);
       } catch {
         await records.updateOne({ _id: recordId }, { $set: { status: 'unknown', updatedAt: new Date() } });

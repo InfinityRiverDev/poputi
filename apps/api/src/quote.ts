@@ -33,7 +33,7 @@ export function registerQuoteRoutes(app: FastifyInstance, context: ApiContext, u
     const trip = await findTrip(req, (req.params as { id: string }).id);
     if (version !== trip.version) throw new ApiError(409, 'VERSION_CONFLICT', 'Поездка уже изменена. Обновите программу');
     if (trip.groupPaymentLock || !['ready', 'agreed'].includes(trip.stage) || trip.generationStatus !== 'ready'
-      || trip.paymentLock || ['creating', 'pending', 'unknown', 'succeeded'].includes(trip.payment?.status)) {
+      || trip.paymentLock || ['creating', 'pending', 'unknown', 'waiting_for_capture', 'succeeded'].includes(trip.payment?.status)) {
       throw new ApiError(409, 'QUOTE_NOT_AVAILABLE', 'Дождитесь программы или завершения проверки платежа');
     }
     const catalogue = await db.collection<any>('catalogs').findOne({ _id: trip.agencyId, agencyId: trip.agencyId });
